@@ -1,4 +1,3 @@
-# Intel extras, enabled from the Facter report.
 {
   config,
   lib,
@@ -21,8 +20,8 @@ lib.mkMerge [
 
   (lib.mkIf hasIntelGpu {
     hardware.graphics.extraPackages = with pkgs; [
-      intel-media-driver # VA-API (iHD) video decoding and encoding
-      vpl-gpu-rt # oneVPL / Quick Sync Video
+      intel-media-driver # VA-API
+      vpl-gpu-rt # Quick Sync
     ];
   })
 ]

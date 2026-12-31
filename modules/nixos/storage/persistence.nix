@@ -1,6 +1,5 @@
-# System state kept across reboots. Feature-specific state is declared in
-# the module of that feature. /home is a separate subvolume.
-{ inputs, ... }:
+# State of a single feature is declared in its module
+{ inputs, config, ... }:
 {
   imports = [ inputs.preservation.nixosModules.preservation ];
 
@@ -21,7 +20,7 @@
           inInitrd = true;
         }
 
-        # Must be a symlink, systemd creates it on first boot.
+        # A symlink, systemd creates it at first boot
         {
           file = "/var/lib/systemd/random-seed";
           how = "symlink";
@@ -33,7 +32,7 @@
       directories = [
         {
           directory = "/etc/nixos";
-          user = "erased";
+          user = config.my.user;
         }
 
         "/var/lib/nixos"
@@ -48,6 +47,6 @@
     };
   };
 
-  # machine-id is persisted above.
+  # Persisted above
   systemd.suppressedSystemUnits = [ "systemd-machine-id-commit.service" ];
 }

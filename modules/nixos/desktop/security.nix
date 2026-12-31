@@ -1,4 +1,3 @@
-# polkit, keyring and PAM.
 {
   security = {
     polkit.enable = true;

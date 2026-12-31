@@ -1,6 +1,6 @@
+shopt -s nullglob
 state=${XDG_RUNTIME_DIR:-/tmp}/eww-gpu-idle
 
-# CPU temperature from the first known sensor.
 cpu_temp=""
 for hwmon in /sys/class/hwmon/hwmon*; do
   case $(<"$hwmon/name") in
@@ -11,8 +11,7 @@ for hwmon in /sys/class/hwmon/hwmon*; do
   esac
 done
 
-# Busy percentage from an idle-time counter in milliseconds, using the
-# value saved by the previous run.
+# Busy percentage from an idle counter in ms and its value at the last run
 busy_from_idle() {
   local idle=$1 now last_idle last_now
   now=$(date +%s%3N)
@@ -25,8 +24,7 @@ busy_from_idle() {
   fi
 }
 
-# GPU: NVIDIA through nvidia-smi, AMD and Intel through sysfs. Only polled
-# while the info panel is open, nvidia-smi wakes up a sleeping GPU.
+# nvidia-smi wakes up a sleeping GPU, this only runs with the info panel open
 gpu_name="" gpu_usage="" gpu_temp=""
 if command -v nvidia-smi >/dev/null; then
   gpu_name="NVIDIA"

@@ -1,15 +1,17 @@
-# Power profiles and CPU scheduling. The profile is set by power-policy.nix.
+# The profile is set by power-policy.nix
 {
   services = {
     power-profiles-daemon.enable = true;
 
     upower.enable = true;
 
-    # --autopower follows the active power profile.
-    scx = {
+    # Follows the power profile
+    scx-loader = {
       enable = true;
-      scheduler = "scx_lavd";
-      extraArgs = [ "--autopower" ];
+      config = {
+        default_sched = "scx_lavd";
+        scheds.scx_lavd.auto_mode = [ "--autopower" ];
+      };
     };
 
     bpftune.enable = true;

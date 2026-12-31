@@ -1,6 +1,5 @@
-# NVIDIA driver, enabled when the Facter report has an NVIDIA GPU.
-# Pre-Turing GPUs need `hardware.nvidia.open = false` and a legacy driver,
-# hybrid laptops need `hardware.nvidia.prime`, both set in the host file.
+# Pre-Turing GPUs also need `hardware.nvidia.open = false` and a legacy driver,
+# hybrid laptops `hardware.nvidia.prime`, both in the host file
 {
   config,
   lib,
@@ -13,16 +12,19 @@ let
   );
 in
 lib.mkIf hasNvidiaGpu {
-  # The driver does not always build against the latest kernel.
+  # The driver can lag behind the latest kernel
   boot.kernelPackages = pkgs.linuxPackages;
 
-  # Also required on Wayland.
+  # Needed on Wayland too
   services.xserver.videoDrivers = [ "nvidia" ];
 
   hardware.nvidia = {
     open = lib.mkDefault true;
 
     modesetting.enable = true;
+
+    # Keep the video memory across suspend
+    powerManagement.enable = true;
   };
 
   home-manager.sharedModules = [

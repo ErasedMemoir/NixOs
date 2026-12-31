@@ -1,58 +1,71 @@
 # NixOS
 
-My NixOS configuration: flake, Home Manager, Sway, ephemeral btrfs root,
-Limine with Secure Boot.
-
-## Layout
+My NixOS setup: Sway, a root that is wiped at every boot and Secure Boot, in a
+single flake.
 
 ```
-hosts/<name>/        hostname, stateVersion and facter.json of each machine
-modules/nixos/       system modules, shared by all hosts
-modules/home/        Home Manager modules
-install.sh           installer for the NixOS live ISO
+hosts/<name>/     a machine: user, time zone, keyboard, hardware
+modules/nixos/    system
+modules/home/     desktop and programs (Home Manager)
+users/<name>/     Home Manager modules for that user only
+install.sh        installer, for the NixOS ISO
 ```
 
-Every directory in `hosts/` becomes `nixosConfigurations.<name>`. All files in
-`modules/` are imported automatically with
-[import-tree](https://github.com/denful/import-tree); new files must be added
-to git to be seen by the flake.
+Every directory in `hosts/` becomes `nixosConfigurations.<name>`. Modules are
+imported automatically, but the flake only sees files known to git: run
+`git add` on new ones.
 
 ## Usage
 
 ```sh
-nh os switch              # rebuild and switch
-nh os boot                # rebuild, switch on next boot
-nix flake update          # update inputs
-nix fmt                   # format
-nix flake check           # evaluate all hosts
+nh os switch       # apply the configuration
+nh os switch -u    # update the inputs first
+nh os boot         # apply at the next boot
+nix fmt            # format
+nix flake check    # evaluate every host
 ```
 
-Older generations can be picked from the Limine menu, or with
-`sudo nixos-rebuild switch --rollback`.
+Older generations are in the boot menu.
 
-## Install on a new machine
+## Keys
 
-The example below installs a machine called `my-laptop`. Use any short name
-with letters, digits and dashes.
+| Keys                  | Action                                   |
+| --------------------- | ---------------------------------------- |
+| `Super+Enter`         | terminal                                 |
+| `Super+D`             | launcher                                 |
+| `Super+B` / `F` / `C` | Firefox / files / Discord                |
+| `Super+1` ... `0`     | workspace, with `Shift` moves the window |
+| `Super+arrows`        | focus, with `Shift` moves the window     |
+| `Super+Shift+Q`       | close                                    |
+| `Super+Shift+F`       | fullscreen                               |
+| `Super+Shift+Space`   | floating                                 |
+| `Super+Shift+B` / `V` | split horizontally / vertically          |
+| `Super+V`             | clipboard history                        |
+| `Super+Shift+S`       | copy a screenshot of an area             |
+| `Print`               | same, but open it in an editor           |
+| `Super+Escape`        | lock                                     |
+| `Super+Shift+E`       | power menu                               |
 
-### 1. Create the USB stick
+The words in the bar open panels: `net` for Wi-Fi, Bluetooth, airplane mode
+and Cloudflare WARP, `info` for temperatures and usage, `set` for power
+profile, night light and notifications, `vol` for the audio devices.
 
-Download the NixOS minimal ISO from https://nixos.org/download and write it to
-a USB stick, which erases the stick:
+## Install
 
-- Linux: `sudo dd if=nixos-minimal.iso of=/dev/sdX bs=4M status=progress conv=fsync`
-  (find `sdX` with `lsblk`)
-- Windows: [Rufus](https://rufus.ie), in DD mode
+For x86_64 machines with UEFI. The disk is erased. The example is a machine
+called `my-laptop` with a user called `alex`.
 
-### 2. Boot the installer
+### 1. Boot the ISO
 
-1. Disable Secure Boot in the firmware settings (usually F2, F10 or Del at
-   power-on).
-2. Boot from the USB stick (boot menu, usually F12, F9 or Esc).
-3. Connect to the network with `nmtui`.
-4. Become root with `sudo -i`.
+Write the minimal ISO from https://nixos.org/download to a USB stick, with
+[Rufus](https://rufus.ie) in DD mode or
 
-### 3. Get this configuration
+```sh
+sudo dd if=nixos-minimal.iso of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+Turn off Secure Boot in the firmware, boot from the stick, connect with
+`nmtui` and become root with `sudo -i`.
 
 ```sh
 nix-shell -p git
@@ -60,106 +73,92 @@ git clone https://github.com/ErasedMemoir/NixOs
 cd NixOs
 ```
 
-### 4. Add the machine
+### 2. Describe the machine
 
 ```sh
-mkdir hosts/my-laptop
+mkdir -p hosts/my-laptop users/alex
+
 cat > hosts/my-laptop/default.nix <<'EOF'
 {
   networking.hostName = "my-laptop";
+  my.user = "alex";
+
+  time.timeZone = "Europe/London";
+  console.keyMap = "uk";
+  services.xserver.xkb.layout = "gb";
+
   hardware.facter.reportPath = ./facter.json;
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }
 EOF
-git add hosts/my-laptop
+
+cat > users/alex/git.nix <<'EOF'
+{
+  programs.git.settings.user = {
+    name = "Alex";
+    email = "alex@example.com";
+  };
+}
+EOF
+
+git add hosts/my-laptop users/alex
 ./install.sh facter my-laptop
 ```
 
-Set `system.stateVersion` to the NixOS version of the ISO and never change it
-afterwards. `hosts/hp15` also holds fixes for that laptop model only; do not
-copy them.
+- `console.keyMap` is the keyboard of the login screen, `xkb.layout` the one of
+  the desktop. For most countries both are the country code: `de`, `fr`, `it`.
+- `stateVersion` is the version of the ISO and never changes afterwards.
+- `facter` writes the hardware of the machine to `facter.json`, without serial
+  numbers.
 
-The last command detects the hardware and writes
-`hosts/my-laptop/facter.json`.
-
-### 5. Partition the disk
-
-```sh
-lsblk
-./install.sh format my-laptop /dev/nvme0n1
-```
-
-Replace `/dev/nvme0n1` with the disk shown by `lsblk`. Everything on that
-disk is erased.
-
-### 6. Install
+### 3. Install
 
 ```sh
-./install.sh install my-laptop
+lsblk                                         # find the disk
+./install.sh format my-laptop /dev/nvme0n1    # erase it
+./install.sh install my-laptop                # choose the password, install
 ```
 
-It asks for the user password, then installs the system. Reboot and remove
-the USB stick.
+Then reboot without the stick. If something fails after `format`, run
+`./install.sh mount my-laptop /dev/nvme0n1` and `install` again.
 
-### 7. After the first boot
+The repository is copied to `/etc/nixos`: commit the new host there.
 
-Enable Secure Boot as described below, then save the new machine:
+### 4. Secure Boot
 
-```sh
-cd /etc/nixos
-git add hosts/my-laptop
-git commit -m "Add my-laptop"
-gh auth login
-git push
-```
+The keys are created during the installation, in `/var/lib/sbctl`.
 
-If the installation stopped after step 5, mount the disk again with
-`./install.sh mount my-laptop /dev/nvme0n1` and repeat step 6.
+1. In the firmware, put Secure Boot in Setup Mode ("Clear keys", "Delete all
+   keys").
+2. Run `sudo sbctl enroll-keys --microsoft --firmware-builtin`.
+3. Turn on Secure Boot in the firmware and check with `sbctl status`.
 
-## Secure Boot
-
-The keys are created during the installation and stored in
-`/var/lib/sbctl`. To enroll them:
-
-1. In the firmware settings, reset Secure Boot to Setup Mode (often called
-   "Clear keys" or "Delete all keys").
-2. Boot NixOS and run
-   `sudo sbctl enroll-keys --microsoft --firmware-builtin`.
-3. Reboot into the firmware settings and enable Secure Boot.
-4. Check with `sbctl status`.
-
-If `/var/lib/sbctl` is empty, create the keys first with
-`sudo sbctl create-keys && nh os boot`.
-
-If the machine does not boot, disable Secure Boot in the firmware and run
+If the machine does not boot, turn Secure Boot off and run
 `sudo sbctl verify`.
 
 ## Persistence
 
-`/` is recreated on every boot. Only `/nix`, `/home`, `/data` and `/boot`
-survive. State that must be kept is declared with
-`preservation.preserveAt."/data"` in the module that uses it.
+Only `/nix`, `/home`, `/data` and `/boot` survive a reboot. A module that has
+state to keep declares it with `preservation.preserveAt."/data"`.
 
 ## Password
 
-The user password hash is read from `/data/secrets/erased.hash`. If the file
-is missing the account is locked, so create it before switching:
+The hash is in `/data/secrets/<user>.hash`, without it the account is locked.
+To change the password:
 
 ```sh
-sudo install -d -m 700 /data/secrets
-nix run nixpkgs#mkpasswd -- -m yescrypt | sudo tee /data/secrets/erased.hash > /dev/null
-sudo chmod 600 /data/secrets/erased.hash
+nix run nixpkgs#mkpasswd -- -m yescrypt | sudo tee /data/secrets/$USER.hash > /dev/null
+nh os switch
 ```
 
-## Notes
+## Hardware and power
 
-- Intel, AMD and NVIDIA hardware is configured from `facter.json`. NVIDIA
-  GPUs (GTX 16xx or newer) use the open driver and the LTS kernel, because the
-  driver does not always build against the latest one.
-- Power profile: performance on AC or above 60 % battery, balanced from 21 to
-  60 %, power-saver below. It can be fixed until reboot from the `set` panel
-  of the bar. See `modules/nixos/hardware/power-policy.nix`.
-- The bar, panels and volume indicator are in `modules/home/eww`.
-- Cloudflare WARP is toggled from the `net` panel; the first use registers
-  the device.
-- Bluetooth is disabled in `modules/nixos/hardware/bluetooth.nix`.
+- Drivers come from `facter.json`. NVIDIA cards from the GTX 16xx on use the
+  open driver and the LTS kernel. Older ones and hybrid laptops need the
+  options listed in `modules/nixos/hardware/nvidia.nix`.
+- The power profile is performance on AC or above 60 % of battery, balanced
+  above 20 %, power-saver below. The `set` panel overrides it until reboot.
+- The screen locks after 5 minutes and the machine sleeps after 15, unless
+  audio is playing or a window is fullscreen. With hibernation set up as in
+  `hosts/hp15`, it hibernates after two hours of sleep or when the battery is
+  almost empty.

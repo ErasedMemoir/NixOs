@@ -1,4 +1,6 @@
-# System battery, ignoring mouse and headset batteries.
+shopt -s nullglob
+
+# Mouse and headset batteries have scope Device
 battery=""
 for supply in /sys/class/power_supply/*; do
   [[ $(cat "$supply/scope" 2>/dev/null) == Device ]] && continue

@@ -1,13 +1,37 @@
-# Change a setting from the settings panel. The panel is updated first, the
-# change is applied right after.
+# Change a setting from a panel
 eww ping >/dev/null 2>&1 || exit 0
 
-# Show a new value in the panel at once.
+# Update the panel before the change is applied
 show() {
   timeout 2 eww update "settings=$(timeout 2 eww get settings | jq -c "$@")"
 }
 
 case $1 in
+  bluetooth)
+    if [[ $(busctl --system get-property org.bluez /org/bluez/hci0 org.bluez.Adapter1 Powered 2>/dev/null) == "b true" ]]; then
+      timeout 5 bluetoothctl power off >/dev/null || true
+    else
+      rfkill unblock bluetooth
+      timeout 5 bluetoothctl power on >/dev/null || true
+    fi
+    timeout 2 eww update "network=$(eww-network)"
+    exit 0
+    ;;
+  airplane)
+    if grep -qw unblocked <<<"$(rfkill -n -o SOFT)"; then
+      rfkill block all
+    else
+      rfkill unblock all
+    fi
+    timeout 2 eww update "network=$(eww-network)"
+    exit 0
+    ;;
+  audio-default)
+    [[ $2 =~ ^[0-9]+$ ]] || exit 1
+    wpctl set-default "$2"
+    timeout 2 eww update "audio_devices=$(eww-audio-devices)"
+    exit 0
+    ;;
   power)
     # shellcheck disable=SC2016
     show --arg mode "$2" '.mode = $mode'
@@ -28,7 +52,7 @@ case $1 in
     state=${XDG_STATE_HOME:-$HOME/.local/state}
     mkdir -p "$state"
     echo "$2" >"$state/night-light"
-    # The slider sends many values while dragging; restart only for the last.
+    # The slider sends many values, restart only for the last
     last=${XDG_RUNTIME_DIR:-/tmp}/eww-night-temp
     echo $$ >"$last"
     sleep 0.4
@@ -44,6 +68,6 @@ case $1 in
     ;;
 esac
 
-# Read back the real state, e.g. the profile chosen by the power policy.
+# Read back the real state
 sleep 0.3
 timeout 2 eww update "settings=$(eww-settings)"

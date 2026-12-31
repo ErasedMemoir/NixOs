@@ -41,7 +41,7 @@
   padding: 0 4px;
 }
 
-/* Fixed widths keep the panels aligned under their buttons. */
+/* Fixed widths, the panels are placed under their button */
 .volume {
   min-width: 81px;
 }
@@ -180,6 +180,10 @@
 .choice.active {
   border-color: #ffffff;
   background-color: #333333;
+}
+
+.devices .choice {
+  margin: 0 0 4px 0;
 }
 
 .section:last-child {

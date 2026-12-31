@@ -1,4 +1,4 @@
-# Running binaries not built for NixOS.
+# Binaries not built for NixOS
 { inputs, ... }:
 {
   imports = [ inputs.nix-index.nixosModules.nix-index ];

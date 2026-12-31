@@ -8,13 +8,16 @@
 
 (deflisten workspaces :initial "[]" "eww-workspaces")
 (deflisten window_title :initial "" "eww-window-title")
-(deflisten volume :initial "{\"volume\": 0, \"muted\": false, \"mic\": 0, \"mic_muted\": false}" "eww-volume")
-(defpoll battery :interval "2s" :initial "{}" "eww-battery")
+(deflisten volume :initial "{\"volume\": 0, \"muted\": false, \"mic\": 0, \"mic_muted\": false}"
+  ;; Ends when PipeWire restarts
+  "while true; do eww-volume; sleep 1; done")
+(defpoll battery :interval "10s" :initial "{}" "eww-battery")
 (defpoll sysinfo :interval "2s" :initial "{}" "eww-sysinfo")
 (defpoll network :interval "5s" :initial "{}" "eww-network")
 (defpoll settings :interval "5s" :initial "{}" "eww-settings")
+(defpoll audio_devices :interval "5s" :initial "{}" "eww-audio-devices")
 
-;; Animated placeholder while data is loading.
+;; Shown while loading
 (defvar dots_frames "[\".\", \"..\", \"...\"]")
 
 ;; Bar
@@ -49,7 +52,7 @@
     (separator)
     (block :name "settings" :label "set" :active reveal_settings)
     (separator)
-    ;; Inverted for the touchpad's natural scrolling.
+    ;; Inverted for natural scrolling
     (eventbox :onscroll "[ {} = down ] && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ || wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
       (button :class "block volume ${reveal_audio ? 'active' : ''}"
               :timeout "3s"
@@ -67,7 +70,7 @@
     (box :halign "start" :space-evenly false
       (workspaces)
       (label :class "title" :limit-width 60 :text window_title))
-    ;; The separator sits exactly at the center of the screen.
+    ;; The separator is at the center of the screen
     (box :space-evenly false
       (label :class "clock-half" :xalign 1 :text {formattime(EWW_TIME, "%H:%M")})
       (label :class "clock-separator" :text "|")
@@ -103,7 +106,7 @@
     (label :class "key" :halign "start" :hexpand true :text key)
     (loading :value value)))
 
-;; Panels open under their button; eww-panel sets x.
+;; x comes from eww-panel, to open under the button
 (defwindow network [x]
   :monitor 0
   :geometry (geometry :x x :y "8px" :width "320px" :anchor "top right")
@@ -119,7 +122,16 @@
             :timeout "15s"
             :onclick "eww-warp-toggle"
       {network?.warp == "connected" || network?.warp == "connecting" ? "disconnect warp"
-        : network?.warp == "not registered" ? "register and connect warp" : "connect warp"})))
+        : network?.warp == "not registered" ? "register and connect warp" : "connect warp"})
+    (box :class "choices" :space-evenly false
+      (choice :label "wi-fi networks" :active false :onclick "eww-tool nmtui")
+      (choice :label "airplane" :active {network?.airplane ?: false} :onclick "eww-set airplane"))
+    (box :visible {(network?.bluetooth ?: "none") != "none"}
+      (section :title "bluetooth"
+        (data-row :key "connected" :value {network?.bluetooth == "on" ? (network?.bt_devices == "" ? "-" : network?.bt_devices) : "off"})
+        (box :class "choices" :space-evenly false
+          (choice :label {network?.bluetooth == "on" ? "on" : "off"} :active {network?.bluetooth == "on"} :onclick "eww-set bluetooth")
+          (choice :label "devices" :active false :onclick "eww-tool bluetui"))))))
 
 (defwindow info [x]
   :monitor 0
@@ -156,7 +168,7 @@
         (choice :label {settings?.night_light ?: false ? "on" : "off"}
                 :active {settings?.night_light ?: false}
                 :onclick "eww-set night-light"))
-      ;; Right is stronger; all the way right follows the sun.
+      ;; All the way right follows the sun
       (box :class "slider-row" :space-evenly false
         (scale :class "slider"
                :hexpand true
@@ -172,7 +184,7 @@
                 :active {settings?.notifications ?: true}
                 :onclick "eww-set notifications")))))
 
-;; Scroll to change the volume, click to mute.
+;; Scroll to change, click to mute
 (defwidget level [name value muted device]
   (eventbox :onscroll "[ {} = down ] && wpctl set-volume -l 1.0 ${device} 5%+ || wpctl set-volume ${device} 5%-"
             :onclick "wpctl set-mute ${device} toggle"
@@ -185,17 +197,26 @@
       (label :class "level-value" :text {muted ? "muted" : "${value}%"})
       (label :class "key" :text name))))
 
+;; Click to make a device the default
+(defwidget devices [title list]
+  (section :title title
+    (box :class "devices" :orientation "v" :space-evenly false
+      (for device in list
+        (choice :label {device.name} :active {device.default} :onclick "eww-set audio-default ${device.id}")))))
+
 (defwindow audio [x]
   :monitor 0
-  :geometry (geometry :x x :y "8px" :width "200px" :anchor "top right")
+  :geometry (geometry :x x :y "8px" :width "260px" :anchor "top right")
   :stacking "overlay"
   :namespace "eww-panel"
   (panel :reveal reveal_audio
     (box :class "levels"
       (level :name "out" :value {volume.volume} :muted {volume.muted} :device "@DEFAULT_AUDIO_SINK@")
-      (level :name "mic" :value {volume.mic} :muted {volume.mic_muted} :device "@DEFAULT_AUDIO_SOURCE@"))))
+      (level :name "mic" :value {volume.mic} :muted {volume.mic_muted} :device "@DEFAULT_AUDIO_SOURCE@"))
+    (devices :title "output" :list {audio_devices?.outputs ?: []})
+    (devices :title "input" :list {audio_devices?.inputs ?: []})))
 
-;; Volume and brightness indicator
+;; Volume and brightness popup
 
 (defwindow osd
   :monitor 0

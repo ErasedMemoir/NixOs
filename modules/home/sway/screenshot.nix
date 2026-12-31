@@ -1,4 +1,3 @@
-# Screenshots, bound in sway.nix.
 { pkgs, ... }:
 {
   home.packages = with pkgs; [

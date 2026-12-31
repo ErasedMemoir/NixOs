@@ -1,7 +1,13 @@
-# Bluetooth off. To enable it, remove this file and the override in
-# facter.nix, and persist /var/lib/bluetooth.
-{
-  hardware.bluetooth.enable = false;
+# Enabled by Facter, turned on from the net panel
+{ config, lib, ... }:
+lib.mkIf config.hardware.bluetooth.enable {
+  hardware.bluetooth.powerOnBoot = false;
 
-  boot.blacklistedKernelModules = [ "btusb" ];
+  # Pairing keys
+  preservation.preserveAt."/data".directories = [
+    {
+      directory = "/var/lib/bluetooth";
+      mode = "0700";
+    }
+  ];
 }

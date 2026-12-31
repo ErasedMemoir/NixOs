@@ -1,4 +1,3 @@
-# Login manager and session environment. Sway is configured in modules/home.
 { pkgs, ... }:
 {
   services.greetd = {
@@ -9,7 +8,14 @@
     };
   };
 
-  environment.variables.NIXOS_OZONE_WL = "1";
+  environment.variables = {
+    NIXOS_OZONE_WL = "1";
+    # Discord crashes looking for speech-dispatcher
+    NIXOS_SPEECH = "False";
+  };
 
   programs.dconf.enable = true;
+
+  # 0.7 GB of voices for screen readers
+  services.speechd.enable = false;
 }

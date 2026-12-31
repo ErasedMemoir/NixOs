@@ -1,5 +1,4 @@
-# Recreates an empty root subvolume on every boot.
-# Partition label and subvolume name must match disko.nix.
+# Empty root at every boot, names must match disko.nix
 { pkgs, ... }:
 {
   boot.initrd.systemd.services.reset-root = {
@@ -21,8 +20,12 @@
 
     script = ''
       mount -t btrfs /dev/disk/by-partlabel/disk-main-system /tmp
-      btrfs subvolume delete --recursive /tmp/root
+      # Missing if a boot stopped between delete and create
+      if [ -e /tmp/root ]; then
+        btrfs subvolume delete --recursive /tmp/root
+      fi
       btrfs subvolume create /tmp/root
+      umount /tmp
     '';
   };
 }

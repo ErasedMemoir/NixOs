@@ -1,12 +1,17 @@
-# Cloudflare WARP, controlled with warp-cli.
-{ config, lib, ... }:
+{ config, ... }:
 {
   services.cloudflare-warp.enable = true;
 
-  # The unit needs /etc/resolv.conf to exist when it starts.
-  systemd.services.cloudflare-warp = lib.mkIf config.networking.resolvconf.enable {
+  systemd.services.cloudflare-warp = {
+    # Needs /etc/resolv.conf at start
     wants = [ "resolvconf.service" ];
     after = [ "resolvconf.service" ];
+
+    # Already in /var/log/cloudflare-warp
+    serviceConfig = {
+      StandardOutput = "null";
+      StandardError = "journal";
+    };
   };
 
   preservation.preserveAt."/data".directories = [ config.services.cloudflare-warp.rootDir ];

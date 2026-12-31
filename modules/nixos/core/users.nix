@@ -1,18 +1,30 @@
-# Users and sudo.
+{ config, lib, ... }:
+let
+  user = config.my.user;
+in
 {
-  users = {
-    mutableUsers = false;
-
-    users.erased = {
-      uid = 1000;
-      isNormalUser = true;
-      description = "Erased";
-      extraGroups = [ "wheel" ];
-
-      # Without this file the account is locked, see README.
-      hashedPasswordFile = "/data/secrets/erased.hash";
-    };
+  options.my.user = lib.mkOption {
+    type = lib.types.str;
+    description = "Login name of the main user, set in hosts/<name>.";
   };
 
-  security.sudo.extraConfig = "Defaults lecture=never,pwfeedback";
+  config = {
+    users = {
+      mutableUsers = false;
+
+      users.${user} = {
+        uid = 1000;
+        isNormalUser = true;
+        extraGroups = [
+          "wheel"
+          "networkmanager"
+        ];
+
+        # Without this file the account is locked
+        hashedPasswordFile = "/data/secrets/${user}.hash";
+      };
+    };
+
+    security.sudo.extraConfig = "Defaults lecture=never,pwfeedback";
+  };
 }

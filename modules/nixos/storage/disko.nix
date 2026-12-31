@@ -1,6 +1,4 @@
-# Disk layout. Running disko with it (install.sh) erases the target disk.
-# /dev/diskoTarget is a symlink created by install.sh; at runtime partitions
-# are mounted by label.
+# /dev/diskoTarget is a symlink made by install.sh, the system mounts by label
 { inputs, ... }:
 let
   mountOptions = [

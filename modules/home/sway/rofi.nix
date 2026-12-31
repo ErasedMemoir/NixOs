@@ -1,5 +1,4 @@
 { config, ... }:
-
 let
   mkLiteral = config.lib.formats.rasi.mkLiteral;
 in
@@ -7,7 +6,7 @@ in
   programs.rofi = {
     enable = true;
 
-    extraConfig = {
+    settings = {
       modi = "drun";
       show-icons = false;
       display-drun = "> ";

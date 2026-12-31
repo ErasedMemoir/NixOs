@@ -1,5 +1,5 @@
-# Use the highest resolution and refresh rate of every monitor. The mode a
-# monitor reports as preferred is often 60 Hz even on high refresh panels.
+# Many monitors report 60 Hz as preferred, use the highest rate they have at
+# the same resolution
 { pkgs, ... }:
 let
   bestMode = pkgs.writeShellApplication {
@@ -11,15 +11,14 @@ let
     text = ''
       apply() {
         swaymsg -t get_outputs -r | jq -r '
-          .[] | select(.active)
-          | (.modes | max_by([.width * .height, .refresh])) as $best
-          | select([$best.width, $best.height, $best.refresh]
-              != [.current_mode.width, .current_mode.height, .current_mode.refresh])
-          | "output \(.name | @json) mode \($best.width)x\($best.height)@\($best.refresh / 1000)Hz"
+          .[] | select(.active) | .current_mode as $now
+          | (.modes | map(select(.width == $now.width and .height == $now.height) | .refresh) | max) as $best
+          | select($best > $now.refresh)
+          | "output \(.name | @json) mode \($now.width)x\($now.height)@\($best / 1000)Hz"
         ' | while read -r command; do swaymsg "$command" >/dev/null; done
       }
 
-      # Again whenever a monitor is connected.
+      # Again when a monitor is connected
       apply
       swaymsg -t subscribe -m '["output"]' | while read -r _; do apply; done
     '';

@@ -12,7 +12,7 @@
       border-size = 2;
       border-radius = 5;
 
-      # Toggled from the settings panel.
+      # Toggled from the settings panel
       "mode=do-not-disturb".invisible = 1;
     };
   };

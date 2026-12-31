@@ -1,4 +1,3 @@
-# Bootloader, Secure Boot and kernel.
 { lib, pkgs, ... }:
 {
   boot = {
@@ -10,8 +9,7 @@
         enable = true;
         style.wallpapers = [ ];
 
-        # Keys are created and enrolled on first install (firmware in Setup
-        # Mode), together with the Microsoft keys.
+        # Keys are created at install and enrolled if in Setup Mode
         secureBoot = {
           enable = true;
           autoGenerateKeys = true;
@@ -20,14 +18,14 @@
       };
     };
 
-    # mkDefault: hardware/nvidia.nix switches to LTS.
+    # nvidia.nix switches to LTS
     kernelPackages = lib.mkDefault pkgs.linuxPackages_latest;
 
     kernelParams = [ "preempt=full" ];
 
     zswap.enable = true;
 
-    # No swap readahead, pages mostly come from zswap.
+    # No readahead, swapped pages are mostly in zswap
     kernel.sysctl."vm.page-cluster" = 0;
   };
 

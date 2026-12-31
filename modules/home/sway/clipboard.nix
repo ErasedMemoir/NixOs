@@ -1,4 +1,3 @@
-# Clipboard history.
 { pkgs, ... }:
 {
   home.packages = [ pkgs.wl-clipboard ];

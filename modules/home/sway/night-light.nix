@@ -1,18 +1,27 @@
-# Warmer screen. The settings panel stores a strength from 0 to 99, or 100
-# to follow the sun.
+# The settings panel stores a strength from 0 to 99, or 100 to follow the sun
 {
   config,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
 let
   start = pkgs.writeShellScript "night-light" ''
-    wlsunset=(${lib.getExe pkgs.wlsunset} -l 41.9 -L 12.5)
+    # Sun times at the city of the time zone, listed as +DDMM+DDDMM
+    sun=(-S 07:00 -s 19:00)
+    position='([+-][0-9]{2})([0-9]{2})[0-9]*([+-][0-9]{3})([0-9]{2})[0-9]*'
+    if [[ $(<${pkgs.tzdata}/share/zoneinfo/zone.tab) =~ $position$'\t'"${toString osConfig.time.timeZone}"([[:space:]]|$) ]]; then
+      printf -v latitude '%s.%02d' "''${BASH_REMATCH[1]}" $((10#''${BASH_REMATCH[2]} * 100 / 60))
+      printf -v longitude '%s.%02d' "''${BASH_REMATCH[3]}" $((10#''${BASH_REMATCH[4]} * 100 / 60))
+      sun=(-l "$latitude" -L "$longitude")
+    fi
+
+    wlsunset=(${lib.getExe pkgs.wlsunset} "''${sun[@]}")
     level=$(cat "${config.xdg.stateHome}/night-light" 2>/dev/null || true)
 
     if [[ $level =~ ^[0-9]+$ ]] && ((level < 100)); then
-      # Same temperature day and night: the high one must be higher.
+      # Same temperature all day, but wlsunset wants the high one higher
       temp=$((6500 - level * 45))
       exec "''${wlsunset[@]}" -T $((temp + 1)) -t "$temp"
     fi
@@ -25,7 +34,7 @@ in
       Description = "Night light";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
-      # The settings panel restarts it to apply a new strength.
+      # Restarted by the settings panel at every change
       StartLimitIntervalSec = 0;
     };
     Service = {

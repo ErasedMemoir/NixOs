@@ -5,7 +5,6 @@
 
   preservation.preserveAt."/data".directories = [
     "/etc/NetworkManager/system-connections"
-
     "/var/lib/NetworkManager"
   ];
 }

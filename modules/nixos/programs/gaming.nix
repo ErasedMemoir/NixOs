@@ -1,18 +1,17 @@
-# Steam, Proton-GE and GameMode.
 { pkgs, ... }:
 {
   boot = {
-    # Used by Proton when available, not loaded on demand.
+    # Used by Proton, not loaded on demand
     kernelModules = [ "ntsync" ];
 
-    # Some Windows games use split locks; the default penalty slows them down.
+    # Some Windows games use split locks
     kernel.sysctl."kernel.split_lock_mitigate" = 0;
   };
 
   programs = {
     steam = {
       enable = true;
-      # unstable follows new GE releases, stable does not.
+      # Stable stops following new releases
       extraCompatPackages = [ pkgs.unstable.proton-ge-bin ];
     };
 

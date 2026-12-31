@@ -1,10 +1,22 @@
-# Sway.
 {
   config,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
+let
+  powerEntries = [
+    "Lock"
+    "Suspend"
+  ]
+  ++ lib.optional (osConfig.boot.resumeDevice != "") "Hibernate"
+  ++ [
+    "Logout"
+    "Reboot"
+    "Shutdown"
+  ];
+in
 {
   home.packages = [ pkgs.brightnessctl ];
 
@@ -13,7 +25,7 @@
 
     wrapperFeatures.gtk = true;
 
-    # greetd starts sway without a login shell.
+    # greetd starts sway without a login shell
     extraSessionCommands = ''
       vars="${config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh"
       if [ -f "$vars" ]; then . "$vars"; fi
@@ -26,7 +38,10 @@
       defaultWorkspace = "workspace number 1";
 
       input = {
-        "type:keyboard".xkb_layout = "it";
+        "type:keyboard" = {
+          xkb_layout = osConfig.services.xserver.xkb.layout;
+          xkb_variant = ''"${osConfig.services.xserver.xkb.variant}"'';
+        };
         "type:touchpad" = {
           tap = "enabled";
           natural_scroll = "enabled";
@@ -35,7 +50,7 @@
 
       output."*".bg = "${./wallpaper.png} fill";
 
-      # The bar is drawn by eww.
+      # eww draws the bar
       bars = [ ];
 
       gaps.inner = 6;
@@ -43,6 +58,14 @@
       window = {
         border = 2;
         titlebar = false;
+
+        # nmtui and bluetui, opened from the bar
+        commands = [
+          {
+            criteria.app_id = "panel-tool";
+            command = "floating enable, resize set 900 600";
+          }
+        ];
       };
 
       colors = {
@@ -85,15 +108,20 @@
           "${mod}+Escape" = "exec loginctl lock-session";
 
           "${mod}+Shift+e" = "exec ${pkgs.writeShellScript "powermenu" ''
-            chosen=$(echo -e "Logout\nReboot\nShutdown" | rofi -dmenu -i -theme-str 'listview {lines: 3; require-input: false;} inputbar { enabled: false; }')
+            chosen=$(printf '%s\n' ${lib.escapeShellArgs powerEntries} | rofi -dmenu -i -theme-str 'listview {lines: ${toString (lib.length powerEntries)}; require-input: false;} inputbar { enabled: false; }')
+            # Stop the session services before sway
+            leave() { systemctl --user stop graphical-session.target; }
             case "$chosen" in
-              "Logout") swaymsg exit ;;
-              "Reboot") systemctl reboot ;;
-              "Shutdown") systemctl poweroff ;;
+              "Lock") loginctl lock-session ;;
+              "Suspend") systemctl suspend ;;
+              "Hibernate") systemctl hibernate ;;
+              "Logout") leave; swaymsg exit ;;
+              "Reboot") leave; systemctl reboot ;;
+              "Shutdown") leave; systemctl poweroff ;;
             esac
           ''}";
 
-          # Mod+f, Mod+b and Mod+v launch applications.
+          # Mod+f, b and v are taken below
           "${mod}+Shift+f" = "fullscreen toggle";
           "${mod}+Shift+b" = "splith";
           "${mod}+Shift+v" = "splitv";
@@ -101,16 +129,18 @@
           "${mod}+c" = "exec discord";
           "${mod}+f" = "exec thunar";
 
-          "XF86AudioRaiseVolume" = "exec wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && eww-osd volume";
-          "XF86AudioLowerVolume" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && eww-osd volume";
-          "XF86AudioMute" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && eww-osd volume";
-          "XF86AudioMicMute" = "exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && eww-osd mic";
-          "XF86AudioPlay" = "exec playerctl play-pause";
-          "XF86AudioPause" = "exec playerctl play-pause";
-          "XF86AudioNext" = "exec playerctl next";
-          "XF86AudioPrev" = "exec playerctl previous";
-          "XF86MonBrightnessUp" = "exec brightnessctl set 5%+ && eww-osd brightness";
-          "XF86MonBrightnessDown" = "exec brightnessctl set 5%- && eww-osd brightness";
+          "--locked XF86AudioRaiseVolume" =
+            "exec wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && eww-osd volume";
+          "--locked XF86AudioLowerVolume" =
+            "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && eww-osd volume";
+          "--locked XF86AudioMute" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && eww-osd volume";
+          "--locked XF86AudioMicMute" = "exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && eww-osd mic";
+          "--locked XF86AudioPlay" = "exec playerctl play-pause";
+          "--locked XF86AudioPause" = "exec playerctl play-pause";
+          "--locked XF86AudioNext" = "exec playerctl next";
+          "--locked XF86AudioPrev" = "exec playerctl previous";
+          "--locked XF86MonBrightnessUp" = "exec brightnessctl set 5%+ && eww-osd brightness";
+          "--locked XF86MonBrightnessDown" = "exec brightnessctl set 5%- && eww-osd brightness";
 
           "${mod}+v" = "exec cliphist list | rofi -dmenu -display-columns 2 | cliphist decode | wl-copy";
           "${mod}+Shift+s" = ''exec grim -g "$(slurp)" - | wl-copy -t image/png'';

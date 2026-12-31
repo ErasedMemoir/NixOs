@@ -1,13 +1,11 @@
-# Selects the power profile from the power-supply state:
+# Power profile from the power supply:
 #
-#   no battery or on AC      performance
-#   battery 61-100 %         performance
-#   battery 21-60 %          balanced
-#   battery 0-20 %           power-saver
+#   AC, or battery above 60 %   performance
+#   battery 21-60 %             balanced
+#   battery 0-20 %              power-saver
 #
-# Wi-Fi power saving is off in performance and on otherwise. Writing
-# performance, balanced or power-saver to /run/power-profile-policy/mode
-# overrides the rule until reboot; auto or no file restores it.
+# /run/power-profile-policy/mode overrides it until reboot: performance,
+# balanced, power-saver or auto.
 {
   config,
   lib,
@@ -33,7 +31,10 @@ let
       manage_wifi=${lib.boolToString cfg.wifiPowerSave}
       mode_file=/run/power-profile-policy/mode
 
-      # power-profiles-daemon over D-Bus; powerprofilesctl is much slower.
+      # Desktops have no power supply at all
+      shopt -s nullglob
+
+      # powerprofilesctl is much slower
       ppd() {
         busctl --system "$1" org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
           org.freedesktop.UPower.PowerProfiles "''${@:2}"
@@ -51,7 +52,7 @@ let
         esac
 
         for supply in /sys/class/power_supply/*; do
-          # Skip mouse/headset batteries.
+          # Mouse and headset batteries
           [[ $(cat "$supply/scope" 2>/dev/null) == Device ]] && continue
 
           if [[ $(<"$supply/type") == Battery ]]; then
@@ -96,7 +97,7 @@ let
         fi
       }
 
-      # Re-applied every time, NetworkManager may reset it on reconnect.
+      # Every time, NetworkManager may reset it on reconnect
       apply_wifi() {
         local state=on iface
         [[ $1 == performance ]] && state=off
@@ -113,7 +114,7 @@ let
 
       apply
 
-      # Wake up on power-supply events, mode changes, or every $interval seconds.
+      # On a mode change, on the udev rule below or every $interval seconds
       while true; do
         status=0
         read -r -t "$interval" _ <&3 || status=$?
@@ -121,10 +122,7 @@ let
           exit 1
         fi
         apply
-      done 3< <(
-        udevadm monitor --udev --subsystem-match=power_supply &
-        inotifywait -q -m -e close_write,moved_to,delete "''${mode_file%/*}"
-      )
+      done 3< <(inotifywait -q -m -e close_write,moved_to,delete "''${mode_file%/*}")
     '';
   };
 in
@@ -172,12 +170,17 @@ in
       }
     ];
 
-    # Writable by users so the desktop can switch modes.
+    # Written by the settings panel
     systemd.tmpfiles.rules = [ "d /run/power-profile-policy 0775 root users -" ];
+
+    # Not for the battery, it sends an event every second while charging
+    services.udev.extraRules = ''
+      SUBSYSTEM=="power_supply", ATTR{type}!="Battery", RUN+="${pkgs.runtimeShell} -c '{ echo > /run/power-profile-policy/event; } 2>/dev/null || :'"
+    '';
 
     systemd.services.power-profile-policy = {
       description = "Battery-aware power profile selection";
-      # power-profiles-daemon is ordered after multi-user.target.
+      # power-profiles-daemon starts after multi-user.target
       wantedBy = [ "graphical.target" ];
       wants = [ "power-profiles-daemon.service" ];
       after = [ "power-profiles-daemon.service" ];

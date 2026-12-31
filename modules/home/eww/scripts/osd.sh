@@ -1,4 +1,4 @@
-# Show the volume, microphone or brightness level for a moment.
+# Popup with the volume, microphone or brightness level
 eww ping >/dev/null 2>&1 || exit 0
 
 case $1 in

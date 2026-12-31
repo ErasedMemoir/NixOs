@@ -2,9 +2,9 @@
   description = "Modular, impermanent NixOS configuration";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-    # Exposed as pkgs.unstable.
+    # pkgs.unstable
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     import-tree.url = "github:denful/import-tree";
@@ -12,7 +12,7 @@
     preservation.url = "github:nix-community/preservation";
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -32,7 +32,7 @@
     let
       inherit (nixpkgs) lib;
 
-      # One configuration per directory in ./hosts.
+      # One configuration per directory in ./hosts
       hosts = lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./hosts));
 
       mkHost =

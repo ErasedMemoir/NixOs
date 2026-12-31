@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   home.pointerCursor = {
+    enable = true;
     package = pkgs.adwaita-icon-theme;
     name = "Adwaita";
     size = 32;
@@ -10,13 +11,12 @@
     sway.enable = true;
   };
 
-  # Qt applications follow the GTK theme.
   qt = {
     enable = true;
     platformTheme.name = "gtk3";
   };
 
-  # Dark variant for GTK4/libadwaita apps, portals and Firefox.
+  # Dark GTK4 apps, portals and Firefox
   dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
 
   gtk = {

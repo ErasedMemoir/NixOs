@@ -1,4 +1,4 @@
-# Status bar, panels and volume/brightness indicator.
+# Bar, panels and volume/brightness popup
 {
   config,
   lib,
@@ -25,16 +25,18 @@ let
         sway
         jq
       ])
-      (script "volume" [
-        wireplumber
-        pulseaudio
-        gawk
-        gnugrep
-      ])
+      (writeScriptBin "eww-volume" ''
+        #!${lib.getExe' wireplumber "wpexec"}
+        ${builtins.readFile ./scripts/volume.lua}
+      '')
       (script "network" [
         networkmanager
         iproute2
         cloudflare-warp
+        systemd
+        bluez
+        util-linux
+        coreutils
         gawk
         gnugrep
         jq
@@ -62,9 +64,23 @@ let
       (script "set" [
         systemd
         mako
+        bluez
+        util-linux
+        wireplumber
         coreutils
+        gnugrep
         eww
         jq
+      ])
+      (script "audio-devices" [
+        pipewire
+        jq
+      ])
+      (script "tool" [
+        foot
+        util-linux
+        networkmanager
+        bluetui
       ])
       (script "panel" [
         eww
@@ -94,7 +110,7 @@ in
     systemd.enable = true;
   };
 
-  # Restart on switch when the config or a script changes.
+  # Restart on switch when the config or a script changes
   systemd.user.services.eww.Unit.X-Restart-Triggers = [
     config.xdg.configFile."eww/eww.yuck".source
     config.xdg.configFile."eww/eww.scss".source
@@ -104,7 +120,8 @@ in
   systemd.user.services.eww.Service = {
     ExecStartPost = "${pkgs.writeShellScript "eww-open-bar" ''
       until ${lib.getExe pkgs.eww} ping >/dev/null 2>&1; do sleep 0.1; done
-      ${lib.getExe pkgs.eww} open bar
+      # Fails without a screen, eww opens the bar when one appears
+      ${lib.getExe pkgs.eww} open bar || true
     ''}";
   };
 }

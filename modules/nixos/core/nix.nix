@@ -1,9 +1,11 @@
-# Nix, nixpkgs and store maintenance.
 { inputs, ... }:
 {
   nix = {
     channel.enable = false;
-    settings.experimental-features = "nix-command flakes";
+    settings.experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
 
     optimise.automatic = true;
   };
@@ -11,12 +13,12 @@
   nixpkgs = {
     config.allowUnfree = true;
 
-    # pkgs.unstable.<name>
+    # pkgs.unstable
     overlays = [
       (final: _: {
         unstable = import inputs.nixpkgs-unstable {
           inherit (final.stdenv.hostPlatform) system;
-          inherit (final) overlays config;
+          inherit (final) config;
         };
       })
     ];
